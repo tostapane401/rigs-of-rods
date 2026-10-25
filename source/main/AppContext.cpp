@@ -317,6 +317,43 @@ bool AppContext::SetUpRendering()
     }
     App::app_rendersys_override->setStr("");
 
+#if OGRE_PLATFORM == OGRE_PLATFORM_WINRT
+    // Xbox: only the hardware GPU works. A value picked in the Settings UI (e.g. "Driver type = Software"
+    // or "Warp") makes D3D11CreateDevice fail with E_INVALIDARG on every start, so always force safe values.
+    {
+        Ogre::RenderSystem* uwp_rs = m_ogre_root->getRenderSystem();
+        const std::pair<const char*, const char*> uwp_forced[] = {
+            {"Driver type", "Hardware"},
+            {"Rendering Device", "(default)"},
+            {"Allow NVPerfHUD", "No"},
+            {"Full Screen", "No"},
+            {"Min Requested Feature Levels", "9.1"},
+            {"Max Requested Feature Levels", "11.1"},
+            {"Information Queue Exceptions Bottom Level", "No information queue exceptions"},
+        };
+        bool changed = false;
+        for (const auto& opt : uwp_forced)
+        {
+            try
+            {
+                Ogre::ConfigOptionMap opts = uwp_rs->getConfigOptions();
+                auto it = opts.find(opt.first);
+                if (it == opts.end() || it->second.currentValue == opt.second)
+                    continue;
+                LOG(fmt::format("[RoR|Startup|Rendering] Xbox: forcing '{}' = '{}' (was '{}')", opt.first, opt.second, it->second.currentValue));
+                uwp_rs->setConfigOption(opt.first, opt.second);
+                changed = true;
+            }
+            catch (Ogre::Exception& e)
+            {
+                LOG(fmt::format("[RoR|Startup|Rendering] Xbox: could not force '{}': {}", opt.first, e.getDescription()));
+            }
+        }
+        if (changed)
+            m_ogre_root->saveConfig();
+    }
+#endif
+
     // Start the renderer
     LOG(fmt::format("[RoR|Startup|Rendering] Starting renderer '{}' (without auto-creating render window)", m_ogre_root->getRenderSystem()->getName()));
     m_ogre_root->initialise(/*createWindow=*/false);
