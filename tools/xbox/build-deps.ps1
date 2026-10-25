@@ -354,14 +354,14 @@ Build-Optional "pagedgeometry" {
 pass->setVertexProgram(vsName);
 				if (shaderLanguage == "hlsl" && GpuProgramManager::getSingleton().isSyntaxSupported("vs_4_0"))
 				{
-					/* ROR_D3D11_GRASS: D3D11 needs a pixel shader too */
+					/* ROR_D3D11_GRASS: D3D11 needs a pixel shader too; it has no fixed-function alpha test, so the shader clips (alpha_rejection 128) */
 					const String fpName = "PagedGeometry/GrassFP_D3D11";
 					HighLevelGpuProgramPtr grassFP = Ogre::static_pointer_cast<HighLevelGpuProgram>(HighLevelGpuProgramManager::getSingleton().getByName(fpName));
 					if (!grassFP)
 					{
 						grassFP = HighLevelGpuProgramManager::getSingleton().createProgram(fpName,
 							ResourceGroupManager::DEFAULT_RESOURCE_GROUP_NAME, "hlsl", GPT_FRAGMENT_PROGRAM);
-						grassFP->setSource("float4 main(float4 pos : POSITION, float4 color : COLOR, float2 uv : TEXCOORD0, uniform sampler2D tex : register(s0)) : COLOR { return tex2D(tex, uv) * color; }");
+						grassFP->setSource("float4 main(float4 pos : POSITION, float4 color : COLOR, float2 uv : TEXCOORD0, uniform sampler2D tex : register(s0)) : COLOR { float4 c = tex2D(tex, uv) * color; clip(c.a - 0.5); return c; }");
 						grassFP->setParameter("target", "ps_4_0");
 						grassFP->setParameter("entry_point", "main");
 						grassFP->setParameter("enable_backwards_compatibility", "true");
